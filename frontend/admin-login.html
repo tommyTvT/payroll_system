@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理员登录 - 工资管理系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .login-container {
+            max-width: 400px;
+            margin: 100px auto;
+            padding: 30px;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            background: white;
+        }
+        .admin-header {
+            text-align: center;
+            color: #dc3545;
+            margin-bottom: 20px;
+        }
+        .role-badge {
+            background: #dc3545;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-left: 10px;
+        }
+        .back-link {
+            text-align: center;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh;">
+    <div id="app">
+        <!-- 管理员登录页面 -->
+        <div class="login-container">
+            <div class="admin-header">
+                <h3>工资管理系统</h3>
+                <span class="role-badge">管理员登录</span>
+            </div>
+            <form @submit.prevent="login">
+                <div class="mb-3">
+                    <label for="username" class="form-label">管理员账号</label>
+                    <input type="text" class="form-control" id="username" v-model="loginForm.username" required 
+                           placeholder="请输入管理员账号">
+                </div>
+                <div class="mb-3">
+                    <label for="password" class="form-label">密码</label>
+                    <div class="input-group">
+                        <input :type="showPassword ? 'text' : 'password'" class="form-control" id="password" 
+                               v-model="loginForm.password" required placeholder="请输入密码">
+                        <button type="button" class="btn btn-outline-secondary" @click="showPassword = !showPassword">
+                            <span v-if="showPassword">隐藏</span>
+                            <span v-else>显示</span>
+                        </button>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-danger w-100" :disabled="loading">
+                    <span v-if="loading" class="spinner-border spinner-border-sm" role="status"></span>
+                    {{ loading ? '登录中...' : '管理员登录' }}
+                </button>
+                <div v-if="loginError" class="alert alert-danger mt-3" role="alert">
+                    {{ loginError }}
+                </div>
+            </form>
+            <div class="back-link">
+                <a href="index.html" class="text-muted">返回员工登录页面</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Vue.js -->
+    <script src="https://cdn.jsdelivr.net/npm/vue@3.2.45/dist/vue.global.prod.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+    
+    <script>
+        const { createApp } = Vue;
+
+        const app = createApp({
+            data() {
+                return {
+                    loading: false,
+                    showPassword: false,
+                    loginForm: {
+                        username: '',
+                        password: ''
+                    },
+                    loginError: ''
+                };
+            },
+            mounted() {
+                // 检查是否已登录（管理员专用存储）
+                const token = localStorage.getItem('admin_token');
+                const user = localStorage.getItem('admin_user');
+                if (token && user) {
+                    const userData = JSON.parse(user);
+                    if (userData.role === 'admin') {
+                        // 已登录且是管理员，直接跳转到主页面
+                        window.location.href = 'index.html';
+                    }
+                }
+            },
+            methods: {
+                async login() {
+                    this.loading = true;
+                    this.loginError = '';
+                    
+                    try {
+                        const response = await axios.post('/api/login', this.loginForm);
+                        if (response.data.success) {
+                            const user = response.data.user;
+                            if (user.role === 'admin') {
+                                // 使用不同的存储键名避免冲突
+                                localStorage.setItem('admin_token', response.data.token);
+                                localStorage.setItem('admin_user', JSON.stringify(user));
+                                window.location.href = 'index.html';
+                            } else {
+                                this.loginError = '此账号不是管理员账号，请使用员工登录页面';
+                            }
+                        } else {
+                            this.loginError = '登录失败，请检查用户名和密码';
+                        }
+                    } catch (error) {
+                        if (error.response?.data?.message) {
+                            this.loginError = error.response.data.message;
+                        } else {
+                            this.loginError = '登录失败，请检查网络连接';
+                        }
+                    } finally {
+                        this.loading = false;
+                    }
+                }
+            }
+        });
+
+        app.mount('#app');
+    </script>
+</body>
+</html>
